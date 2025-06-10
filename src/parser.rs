@@ -54,6 +54,7 @@ pub enum Function {
     Decrc,
     Decrst(Vec<DecMode>),
     Decsc,
+    Decscusr(Decscusr),
     Decset(Vec<DecMode>),
     Decstbm(u16, u16),
     Decstr,
@@ -112,6 +113,20 @@ pub enum DecMode {
     AltScreenBuffer = 1047,           // xterm
     SaveCursor = 1048,                // xterm
     SaveCursorAltScreenBuffer = 1049, // xterm
+}
+
+#[derive(Debug, PartialEq)]
+#[repr(u16)]
+pub enum Decscusr {
+    Default, // Blink Block (Default)
+    BlockBlinking,
+    Block,
+    UnderscoreBlinking,
+    Underscore,
+    LineBlinking,
+    Line,
+    BoxBlinking,
+    Box,
 }
 
 #[derive(Debug, PartialEq)]
@@ -628,6 +643,19 @@ impl Parser {
                 ps[..=self.cur_param].iter().filter_map(dec_mode).collect(),
             )),
 
+            (Some(' '), 'q') => match ps[0].as_u16() {
+                0 => Some(Decscusr(self::Decscusr::Default)),
+                1 => Some(Decscusr(self::Decscusr::BlockBlinking)),
+                2 => Some(Decscusr(self::Decscusr::Block)),
+                3 => Some(Decscusr(self::Decscusr::UnderscoreBlinking)),
+                4 => Some(Decscusr(self::Decscusr::Underscore)),
+                5 => Some(Decscusr(self::Decscusr::LineBlinking)),
+                6 => Some(Decscusr(self::Decscusr::Line)),
+                7 => Some(Decscusr(self::Decscusr::BoxBlinking)),
+                8 => Some(Decscusr(self::Decscusr::Box)),
+                _ => None,
+            },
+
             _ => None,
         }
     }
@@ -1119,6 +1147,7 @@ impl PartialEq<Vec<u16>> for Param {
 mod tests {
     use super::AnsiMode;
     use super::DecMode;
+    use super::Decscusr;
     use super::Function;
     use super::Function::*;
     use super::Parser;
@@ -1171,6 +1200,17 @@ mod tests {
         );
 
         assert_eq!(parse("\x1b[m"), [Sgr(vec![Reset])]);
+
+        assert_eq!(parse("\x1b[ q"), [Decscusr(Decscusr::Default)]);
+        assert_eq!(parse("\x1b[0 q"), [Decscusr(Decscusr::Default)]);
+        assert_eq!(parse("\x1b[1 q"), [Decscusr(Decscusr::BlockBlinking)]);
+        assert_eq!(parse("\x1b[2 q"), [Decscusr(Decscusr::Block)]);
+        assert_eq!(parse("\x1b[3 q"), [Decscusr(Decscusr::UnderscoreBlinking)]);
+        assert_eq!(parse("\x1b[4 q"), [Decscusr(Decscusr::Underscore)]);
+        assert_eq!(parse("\x1b[5 q"), [Decscusr(Decscusr::LineBlinking)]);
+        assert_eq!(parse("\x1b[6 q"), [Decscusr(Decscusr::Line)]);
+        assert_eq!(parse("\x1b[7 q"), [Decscusr(Decscusr::BoxBlinking)]);
+        assert_eq!(parse("\x1b[8 q"), [Decscusr(Decscusr::Box)]);
     }
 
     #[test]

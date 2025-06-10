@@ -1,8 +1,19 @@
 #[derive(Debug, Copy, Clone, PartialEq)]
+pub enum CursorShape {
+    Default,
+    Block,
+    Underscore,
+    Line,
+    Box,
+}
+
+#[derive(Debug, Copy, Clone, PartialEq)]
 pub struct Cursor {
     pub col: usize,
     pub row: usize,
     pub visible: bool,
+    pub blinking: bool,
+    pub shape: CursorShape,
 }
 
 impl Default for Cursor {
@@ -11,6 +22,8 @@ impl Default for Cursor {
             col: 0,
             row: 0,
             visible: true,
+            blinking: false,
+            shape: CursorShape::Default,
         }
     }
 }

@@ -2,12 +2,13 @@ mod cursor;
 mod dirty_lines;
 
 pub use self::cursor::Cursor;
+pub use self::cursor::CursorShape;
 use self::dirty_lines::DirtyLines;
 use crate::buffer::{Buffer, EraseMode};
 use crate::charset::Charset;
 use crate::line::Line;
 use crate::parser::{
-    AnsiMode, CtcOp, DecMode, EdScope, ElScope, Function, SgrOp, TbcScope, XtwinopsOp,
+    AnsiMode, CtcOp, DecMode, Decscusr, EdScope, ElScope, Function, SgrOp, TbcScope, XtwinopsOp,
 };
 use crate::pen::{Intensity, Pen};
 use crate::tabs::Tabs;
@@ -189,6 +190,10 @@ impl Terminal {
 
             Decsc => {
                 self.sc();
+            }
+
+            Decscusr(mode) => {
+                self.decscusr(mode);
             }
 
             Decset(modes) => {
@@ -568,6 +573,8 @@ impl Terminal {
 
     fn soft_reset(&mut self) {
         self.cursor.visible = true;
+        self.cursor.shape = CursorShape::Default;
+        self.cursor.blinking = false;
         self.top_margin = 0;
         self.bottom_margin = self.rows - 1;
         self.insert_mode = false;
@@ -1192,6 +1199,21 @@ impl Terminal {
         self.soft_reset();
     }
 
+    fn decscusr(&mut self, mode: Decscusr) {
+        self.cursor.shape = match mode {
+            Decscusr::Default => CursorShape::Default,
+            Decscusr::BlockBlinking | Decscusr::Block => CursorShape::Block,
+            Decscusr::LineBlinking | Decscusr::Line => CursorShape::Line,
+            Decscusr::UnderscoreBlinking | Decscusr::Underscore => CursorShape::Underscore,
+            Decscusr::BoxBlinking | Decscusr::Box => CursorShape::Box,
+        };
+        self.cursor.blinking = mode == Decscusr::Default
+            || mode == Decscusr::BlockBlinking
+            || mode == Decscusr::LineBlinking
+            || mode == Decscusr::UnderscoreBlinking
+            || mode == Decscusr::BoxBlinking;
+    }
+
     fn decset(&mut self, modes: Vec<DecMode>) {
         use DecMode::*;
 
@@ -1484,6 +1506,17 @@ impl Terminal {
         if !self.cursor.visible {
             // hide cursor
             seq.push_str("\u{9b}?25l");
+        }
+
+        if self.cursor.shape != CursorShape::Default {
+            let bit = match self.cursor.shape {
+                CursorShape::Block => 1,
+                CursorShape::Underscore => 3,
+                CursorShape::Line => 5,
+                CursorShape::Box => 7,
+                _ => unreachable!(),
+            };
+            seq.push_str(&format!("\u{9b}{bit} q"));
         }
 
         // Following 3 steps must happen after ALL prints as they alter print behaviour,
